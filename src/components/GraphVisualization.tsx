@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
-import { Network, Loader2 } from "lucide-react";
+import { Network, Loader2, Maximize2, Minimize2, Trash2, Edit } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Node {
   id: string;
@@ -35,6 +41,11 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
   const svgRef = useRef<SVGSVGElement>(null);
   const [loading, setLoading] = useState(true);
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
+  const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ name: "", description: "" });
+  const { toast } = useToast();
 
   useEffect(() => {
     loadGraphData();
@@ -190,6 +201,14 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
       .attr("font-size", "12px")
       .attr("font-weight", "500");
 
+    // Add click handler to nodes
+    node.on("click", (event: any, d: any) => {
+      event.stopPropagation();
+      setSelectedNode(d);
+      setEditForm({ name: d.name, description: d.description || "" });
+      setIsEditing(false);
+    });
+
     // Add tooltips
     node.append("title")
       .text((d: any) => `${d.name}\nType: ${d.type}${d.description ? '\n' + d.description : ''}`);
@@ -214,16 +233,93 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
     };
   }, [graphData]);
 
+  const handleDelete = async () => {
+    if (!selectedNode) return;
+
+    try {
+      const { error } = await supabase
+        .from("nodes")
+        .delete()
+        .eq("id", selectedNode.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Node deleted successfully",
+      });
+
+      setSelectedNode(null);
+      loadGraphData();
+    } catch (error) {
+      console.error("Error deleting node:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete node",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (!selectedNode) return;
+
+    try {
+      const { error } = await supabase
+        .from("nodes")
+        .update({
+          name: editForm.name,
+          description: editForm.description,
+        })
+        .eq("id", selectedNode.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Node updated successfully",
+      });
+
+      setSelectedNode(null);
+      setIsEditing(false);
+      loadGraphData();
+    } catch (error) {
+      console.error("Error updating node:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update node",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
-    <Card className="shadow-card border-border/50 backdrop-blur-sm bg-card/95">
+    <>
+      <Card className="shadow-card border-border/50 backdrop-blur-sm bg-card/95">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Network className="h-5 w-5 text-primary" />
-          Knowledge Graph
-        </CardTitle>
-        <CardDescription>
-          Interactive visualization of your organizational structure
-        </CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Network className="h-5 w-5 text-primary" />
+              Knowledge Graph
+            </CardTitle>
+            <CardDescription>
+              Interactive visualization of your organizational structure
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setIsFullscreen(!isFullscreen)}
+            className="shrink-0"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -238,10 +334,89 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
         ) : (
           <svg
             ref={svgRef}
-            className="w-full h-[600px] rounded-lg bg-muted/20"
+            className={`w-full rounded-lg bg-muted/20 transition-all ${
+              isFullscreen ? "h-[calc(100vh-200px)]" : "h-[600px]"
+            }`}
           />
         )}
       </CardContent>
     </Card>
+
+    <Sheet open={!!selectedNode} onOpenChange={(open) => !open && setSelectedNode(null)}>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Node Details</SheetTitle>
+          <SheetDescription>
+            {selectedNode?.type}
+          </SheetDescription>
+        </SheetHeader>
+
+        {selectedNode && (
+          <div className="space-y-4 mt-6">
+            {isEditing ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="name">Name</Label>
+                  <Input
+                    id="name"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    value={editForm.description}
+                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                    rows={4}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={handleUpdate} className="flex-1">
+                    Save Changes
+                  </Button>
+                  <Button variant="outline" onClick={() => setIsEditing(false)} className="flex-1">
+                    Cancel
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <h4 className="font-semibold text-foreground">Name</h4>
+                  <p className="text-muted-foreground">{selectedNode.name}</p>
+                </div>
+                {selectedNode.description && (
+                  <div className="space-y-2">
+                    <h4 className="font-semibold text-foreground">Description</h4>
+                    <p className="text-muted-foreground">{selectedNode.description}</p>
+                  </div>
+                )}
+                <div className="flex gap-2 pt-4">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsEditing(true)}
+                    className="flex-1"
+                  >
+                    <Edit className="h-4 w-4 mr-2" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleDelete}
+                    className="flex-1"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+    </>
   );
 }
