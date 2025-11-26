@@ -123,7 +123,34 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
       .join("line")
       .attr("stroke", "hsl(var(--border))")
       .attr("stroke-opacity", 0.6)
-      .attr("stroke-width", 2);
+      .attr("stroke-width", 2)
+      .attr("marker-end", "url(#arrowhead)");
+
+    // Add arrowhead marker
+    svg.append("defs").append("marker")
+      .attr("id", "arrowhead")
+      .attr("viewBox", "-0 -5 10 10")
+      .attr("refX", 35)
+      .attr("refY", 0)
+      .attr("orient", "auto")
+      .attr("markerWidth", 8)
+      .attr("markerHeight", 8)
+      .append("svg:path")
+      .attr("d", "M 0,-5 L 10 ,0 L 0,5")
+      .attr("fill", "hsl(var(--border))")
+      .style("stroke", "none");
+
+    // Add relationship labels
+    const linkLabels = g.append("g")
+      .selectAll("text")
+      .data(graphData.links)
+      .join("text")
+      .attr("text-anchor", "middle")
+      .attr("dy", -5)
+      .attr("font-size", "10px")
+      .attr("fill", "hsl(var(--muted-foreground))")
+      .attr("font-weight", "500")
+      .text((d: any) => d.relationship_type);
 
     // Create nodes
     const node = g.append("g")
@@ -174,6 +201,10 @@ export function GraphVisualization({ refreshTrigger }: { refreshTrigger: number 
         .attr("y1", (d: any) => d.source.y)
         .attr("x2", (d: any) => d.target.x)
         .attr("y2", (d: any) => d.target.y);
+
+      linkLabels
+        .attr("x", (d: any) => (d.source.x + d.target.x) / 2)
+        .attr("y", (d: any) => (d.source.y + d.target.y) / 2);
 
       node.attr("transform", (d: any) => `translate(${d.x},${d.y})`);
     });
