@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EntityForm } from "@/components/EntityForm";
+import { RelationshipForm } from "@/components/RelationshipForm";
 import { GraphVisualization } from "@/components/GraphVisualization";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Network, Sparkles } from "lucide-react";
@@ -53,9 +54,10 @@ const Index = () => {
 
       {/* Main Content */}
       <section className="container mx-auto px-4 py-12 space-y-12">
-        {/* Entity Form */}
-        <div className="max-w-2xl mx-auto">
+        {/* Forms Section */}
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-6">
           <EntityForm onEntityAdded={handleEntityAdded} />
+          <RelationshipForm onRelationshipAdded={handleEntityAdded} />
         </div>
 
         {/* Graph Visualization */}
